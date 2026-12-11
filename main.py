@@ -2,164 +2,201 @@
 import os
 import sys
 import time
+import math
 import random
 import shutil
-import ctypes
 
-# Enable ANSI colors on Windows
-if os.name == "nt":
-    try:
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.GetStdHandle(-11)
-        mode = ctypes.c_uint()
-        kernel32.GetConsoleMode(handle, ctypes.byref(mode))
-        kernel32.SetConsoleMode(handle, mode.value | 0x0004)
-    except Exception:
-        pass
+GREEN = [22, 28, 34, 40, 46, 82]
+GOLD = 220
+RED = 196
+BLUE = 39
+PINK = 213
+CYAN = 51
+WHITE = 255
 
-GREEN = "\033[32m"
-BRIGHT_GREEN = "\033[92m"
-DARK_GREEN = "\033[38;5;22m"
-GOLD = "\033[93m"
-RED = "\033[91m"
-BLUE = "\033[94m"
-PINK = "\033[95m"
-CYAN = "\033[96m"
-WHITE = "\033[97m"
-RESET = "\033[0m"
-
-COLORS = [RED, GOLD, BLUE, PINK, CYAN, WHITE]
-
-def create_tree():
-    width, height = shutil.get_terminal_size((80, 30))
-    width = min(width, 100)
-    height = max(height, 25)
-
-    center = width // 2
-    top = 2
-    bottom = height - 8
-    tree_height = bottom - top
-    max_width = min(23, int(tree_height * 0.75))
-
-    ornaments = []
-    for y in range(top + 2, bottom - 1):
-        half = int((y - top) * max_width / tree_height)
-        for _ in range(2):
-            x = random.randint(max(0, center-half+1),
-                               min(width-1, center+half-1))
-            ornaments.append((x, y))
-
-    snow = [
-        [random.randint(0, width-1),
-         random.randint(0, height-1)]
-        for _ in range(width // 2)
-    ]
-
-    return width, height, center, top, bottom, max_width, ornaments, snow
-
-
-def draw_frame(frame, settings):
-    width, height, center, top, bottom, max_width, ornaments, snow = settings
-
-    canvas = [[" " for _ in range(width)] for _ in range(height)]
-    colors = [[RESET for _ in range(width)] for _ in range(height)]
-
-    def put(x, y, char, color):
-        if 0 <= x < width and 0 <= y < height:
-            canvas[y][x] = char
-            colors[y][x] = color
-
-    # Star
-    put(center, 0, "★", GOLD)
-    put(center-1, 1, "✦", GOLD)
-    put(center+1, 1, "✦", GOLD)
-
-    # Christmas tree
-    for y in range(top, bottom):
-        half = int((y-top) * max_width / (bottom-top))
-        for x in range(center-half, center+half+1):
-            if x < 0 or x >= width:
-                continue
-
-            if x in (center-half, center+half):
-                put(x, y, "▲", BRIGHT_GREEN)
-            elif random.random() < 0.78:
-                color = random.choice([GREEN, DARK_GREEN, BRIGHT_GREEN])
-                put(x, y, random.choice(["*", "♣", "▲"]), color)
-
-    # Garland
-    for y in range(top+4, bottom-1, 4):
-        half = int((y-top) * max_width / (bottom-top))
-        for x in range(center-half+1, center+half):
-            if (x + y) % 2 == 0:
-                put(x, y, "~", GOLD)
-
-    # Colorful ornaments
-    for x, y in ornaments:
-        put(x, y, random.choice(["●", "◆", "o"]), random.choice(COLORS))
-
-    # Trunk
-    for y in range(bottom, bottom+3):
-        put(center, y, "█", GOLD)
-        put(center-1, y, "█", GOLD)
-
-    # Gifts
-    gift_y = bottom + 3
-    gifts = [
-        (-10, "▣", RED),
-        (-5, "▣", BLUE),
-        (4, "▣", PINK),
-        (9, "▣", GOLD)
-    ]
-
-    for offset, char, color in gifts:
-        x = center + offset
-        put(x, gift_y, char, color)
-        put(x, gift_y+1, "═", color)
-
-    # Falling snow
-    for flake in snow:
-        x, y = flake
-        put(x, y, random.choice([".", "*", "·"]), WHITE)
-        flake[1] += 1
-        if flake[1] >= height:
-            flake[0] = random.randint(0, width-1)
-            flake[1] = 0
-
-    # Display
-    lines = []
-    for y in range(height):
-        line = ""
-        current_color = RESET
-        for x in range(width):
-            if colors[y][x] != current_color:
-                current_color = colors[y][x]
-                line += current_color
-            line += canvas[y][x]
-        line += RESET
-        lines.append(line)
-
-    sys.stdout.write("\033[H" + "\n".join(lines))
-    sys.stdout.flush()
-
+def color(code):
+    return f"\033[38;5;{code}m"
 
 def main():
-    settings = create_tree()
-    sys.stdout.write("\033[2J\033[?25l")
+    width, height = shutil.get_terminal_size((100, 40))
+    width = min(width, 110)
+    height = min(height, 48)
+
+    cx = width // 2
+    top = 3
+    tree_h = height - 13
+    radius = min(14, width // 4)
+
+    # Create a dense 3D particle tree
+    particles = []
+    for _ in range(3800):
+        t = random.random()
+        angle = random.uniform(0, math.tau)
+        r = (1 - t) * radius * random.uniform(0.65, 1)
+        particles.append((t, angle, r))
+
+    # Spiral garlands
+    garlands = []
+    for i in range(500):
+        t = i / 500
+        garlands.append((t, t * math.tau * 5))
+
+    # Ornaments distributed across the tree
+    ornaments = []
+    for _ in range(65):
+        t = random.uniform(0.12, 0.92)
+        angle = random.uniform(-1.5, 1.5)
+        r = (1 - t) * radius * 0.92
+        ornaments.append((t, angle, r, random.choice(
+            [RED, GOLD, BLUE, PINK, CYAN]
+        )))
+
+    snow = [
+        [random.randrange(width), random.randrange(height)]
+        for _ in range(width * 2 // 3)
+    ]
+
     frame = 0
+    sys.stdout.write("\033[2J\033[?25l")
 
     try:
         while True:
-            draw_frame(frame, settings)
+            screen = [[" " for _ in range(width)]
+                      for _ in range(height)]
+            colors = [[0 for _ in range(width)]
+                      for _ in range(height)]
+
+            def put(x, y, char, shade):
+                x, y = int(x), int(y)
+                if 0 <= x < width and 0 <= y < height:
+                    screen[y][x] = char
+                    colors[y][x] = shade
+
+            rotation = frame * 0.025
+
+            # Star
+            put(cx, 1, "★", GOLD)
+            put(cx - 1, 2, "✦", GOLD)
+            put(cx + 1, 2, "✦", GOLD)
+
+            # Tree particle cloud
+            for t, angle, r in particles:
+                a = angle + rotation
+                x = cx + r * math.cos(a)
+                y = top + t * tree_h + r * math.sin(a) * 0.22
+
+                depth = math.sin(a)
+                shade = random.choice(GREEN)
+
+                if depth > 0.55:
+                    shade = random.choice([22, 28, 34])
+                elif depth < -0.55:
+                    shade = random.choice([34, 40, 46, 82])
+
+                glyph = random.choice([".", ":", "*", "░", "▒"])
+                put(x, y, glyph, shade)
+
+            # Spiral garlands
+            for t, angle in garlands:
+                a = angle + rotation
+                r = (1 - t) * radius * 0.98
+                x = cx + r * math.cos(a)
+                y = top + t * tree_h + r * math.sin(a) * 0.22
+
+                shade = RED if int(t * 30) % 2 == 0 else GOLD
+                put(x, y, "~", shade)
+
+            # Colorful ornaments
+            for t, angle, r, shade in ornaments:
+                a = angle + rotation
+                x = cx + r * math.cos(a)
+                y = top + t * tree_h + r * math.sin(a) * 0.22
+
+                # Twinkling effect
+                if random.random() > 0.08:
+                    put(x, y, "●", shade)
+                    put(x + 1, y, "·", GOLD)
+
+            # Snow-covered circular base
+            base_y = top + tree_h + 1
+            for i in range(180):
+                a = random.random() * math.tau
+                r = random.random() * radius * 1.55
+                x = cx + r * math.cos(a)
+                y = base_y + r * math.sin(a) * 0.17
+                put(x, y, random.choice(["_", ".", "░", "·"]), WHITE)
+
+            # Tree trunk
+            for y in range(base_y - 1, base_y + 2):
+                put(cx - 1, y, "█", 94)
+                put(cx, y, "█", 130)
+
+            # Christmas presents
+            gifts = [
+                (-13, 5, RED),
+                (-8, 4, 46),
+                (-2, 5, GOLD),
+                (5, 4, BLUE),
+                (11, 5, RED)
+            ]
+
+            for offset, size, shade in gifts:
+                x = cx + offset
+                y = base_y + 2
+
+                for row in range(size):
+                    put(x, y + row, "[", shade)
+                    for col in range(3):
+                        put(x + col + 1, y + row, "█", shade)
+                    put(x + 4, y + row, "]", shade)
+
+                put(x + 2, y - 1, "✦", GOLD)
+
+            # Falling snow
+            for flake in snow:
+                x, y = flake
+                put(x, y, random.choice([".", "·", "*"]), WHITE)
+                flake[1] += 1
+                if flake[1] >= height:
+                    flake[0] = random.randrange(width)
+                    flake[1] = 0
+
+            # Render the frame
+            output = ["\033[H"]
+
+            for y in range(height):
+                current = None
+                line = ""
+
+                for x in range(width):
+                    shade = colors[y][x]
+
+                    if shade != current:
+                        line += color(shade) if shade else "\033[0m"
+                        current = shade
+
+                    line += screen[y][x]
+
+                output.append(line + "\033[0m")
+
+            output.append(
+                "\n\033[38;5;220m"
+                "             MERRY CHRISTMAS  ✦  "
+                "\033[0m"
+            )
+
+            sys.stdout.write("\n".join(output))
+            sys.stdout.flush()
+
             frame += 1
-            time.sleep(0.12)
+            time.sleep(0.09)
 
     except KeyboardInterrupt:
         pass
 
     finally:
         sys.stdout.write("\033[0m\033[?25h\n")
-        print("Merry Christmas! 🎄")
+        print("Merry Christmas!")
         sys.stdout.flush()
 
 
